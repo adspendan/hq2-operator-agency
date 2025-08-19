@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sales Portal — AdSpend & OperatorHQ</title>
+  <meta name="description" content="Sales portal for performance ads + local private AI (OperatorHQ). Mobile tabs + desktop dashboard. Single-file, no dependencies."/>
+  <style>
+    :root{
+      --bg: #0f1115;            /* page background */
+      --panel: #141926;         /* primary panel */
+      --panel-2:#0b0e17;        /* deeper panel */
+      --text: #e8ecf3;          /* primary text */
+      --muted:#9aa3b2;          /* secondary text */
+      --brand:#C1FF72;          /* AdSpend green */
+      --brand2:#8FD3FF;         /* Operator blue */
+      --accent:#ffd166;         /* warm accent */
+      --border:#222638;         /* borders */
+      --success:#22c55e;
+      --danger:#ef4444;
+      --warning:#f59e0b;
+      --shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    [data-theme="light"]{
+      --bg:#f6f7fb;
+      --panel:#ffffff;
+      --panel-2:#f2f4f8;
+      --text:#0c1222;
+      --muted:#667085;
+      --border:#e5e7ef;
+      --shadow: 0 8px 24px rgba(16,24,40,.08);
+    }
+    html,body{height:100%;}
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:radial-gradient(1200px 800px at 10% -10%, rgba(193,255,114,.08), transparent 60%),
+                 radial-gradient(1200px 800px at 110% -10%, rgba(143,211,255,.10), transparent 60%),
+                 var(--bg);
+      color:var(--text);
+    }
+
+    /* ---------- Layout ---------- */
+    .app{display:grid; grid-template-columns: 260px 1fr 320px; gap:16px; padding:16px; min-height:100dvh;}
+    header.topbar{
+      grid-column: 1 / -1; display:flex; align-items:center; justify-content:space-between;
+      padding:12px 16px; border:1px solid var(--border); border-radius:16px; background:linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow:var(--shadow);
+    }
+    .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.3px}
+    .brand-badge{display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#081017; font-weight:900;}
+    .searchbar{display:flex; align-items:center; gap:8px; flex:1; max-width:680px; margin:0 16px}
+    .searchbar input{width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--panel-2); color:var(--text)}
+    .actions{display:flex; gap:8px; align-items:center}
+    .btn{cursor:pointer; border:1px solid var(--border); background:var(--panel-2); color:var(--text); padding:10px 12px; border-radius:10px; font-weight:600}
+    .btn:hover{filter:brightness(1.05)}
+    .btn.primary{background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#0a0f18; border-color:transparent}
+    .btn.ghost{background:transparent}
+
+    aside.sidebar{border:1px solid var(--border); border-radius:16px; background:linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow:var(--shadow); padding:12px; position:sticky; top:16px; height:fit-content}
+    .nav-group{margin:10px 0}
+    .nav-title{font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:6px 8px}
+    .nav{display:flex; flex-direction:column; gap:6px}
+    .nav button{display:flex; gap:10px; align-items:center; padding:10px; border-radius:10px; background:transparent; border:1px solid transparent; color:var(--text); cursor:pointer; text-align:left}
+    .nav button:hover{background:rgba(255,255,255,.04); border-color:var(--border)}
+    .nav button.active{background:linear-gradient(135deg, rgba(193,255,114,.15), rgba(143,211,255,.15)); border-color:transparent}
+
+    main.content{display:grid; gap:16px}
+    .grid{display:grid; gap:16px; grid-template-columns: repeat(12, 1fr)}
+    .col-12{grid-column: span 12}
+    .col-8{grid-column: span 8}
+    .col-6{grid-column: span 6}
+    .col-4{grid-column: span 4}
+    .col-3{grid-column: span 3}
+    @media (max-width: 1200px){.col-8{grid-column: span 12}.col-6{grid-column: span 12}.col-4{grid-column: span 6}.col-3{grid-column: span 6}}
+
+    .card{border:1px solid var(--border); border-radius:16px; background:linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow:var(--shadow); padding:14px}
+    .card h3{margin:0 0 8px 0; font-size:14px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+    .card h2{margin:0 0 6px 0; font-size: clamp(16px, 2.3vw, 20px)}
+    .card p{margin:6px 0; color:var(--muted)}
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+    .pill{display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; border:1px solid var(--border); background:rgba(255,255,255,.02); font-size:12px}
+    .split{display:grid; grid-template-columns: 1fr 1fr; gap:12px}
+    .stack{display:flex; flex-direction:column; gap:10px}
+    .muted{color:var(--muted)}
+
+    .metric{display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; padding:10px; border:1px solid var(--border); border-radius:12px}
+    .metric .label{font-size:12px; color:var(--muted)}
+    .metric .value{font-weight:800; font-variant-numeric: tabular-nums; font-size: clamp(18px, 4.6vw, 28px); line-height:1; word-break:break-word}
+    .metric .bar{height:8px; border-radius:6px; background:#1b2437; overflow:hidden; border:1px solid var(--border)}
+    .metric .bar > span{display:block; height:100%; background:linear-gradient(90deg, var(--brand), var(--brand2))}
+
+    .list{display:flex; flex-direction:column; gap:8px}
+    .list .item{display:flex; gap:10px; align-items:flex-start; padding:8px; border:1px dashed var(--border); border-radius:10px}
+    .list .item .dot{width:8px; height:8px; border-radius:50%; background:var(--brand)}
+    .list .item .title{font-weight:600}
+
+    .table{width:100%; border-collapse:separate; border-spacing:0 8px}
+    .table th{font-size:12px; color:var(--muted); text-align:left; padding:6px 10px}
+    .table td{background:var(--panel); border:1px solid var(--border); padding:10px; border-left:none; border-right:none}
+    .table tr td:first-child{border-top-left-radius:10px; border-bottom-left-radius:10px; border-left:1px solid var(--border)}
+    .table tr td:last-child{border-top-right-radius:10px; border-bottom-right-radius:10px; border-right:1px solid var(--border)}
+
+    .spark{width:100%; height:40px}
+    /* Extra UI */
+    .timeline{display:flex; flex-direction:column; gap:10px}
+    .timeline .entry{display:flex; gap:10px; align-items:flex-start; padding:8px; border:1px dashed var(--border); border-radius:10px}
+    .timeline .time{font-size:12px; color:var(--muted); min-width:64px}
+    .avatar{width:24px; height:24px; border-radius:50%; background:linear-gradient(135deg,var(--brand),var(--brand2)); display:inline-flex; align-items:center; justify-content:center; font-size:12px; color:#081017; font-weight:800}
+    .checklist{display:flex; flex-direction:column; gap:8px}
+    .checklist label.item{display:flex; align-items:center; gap:8px; padding:6px 8px; border:1px dashed var(--border); border-radius:8px}
+    .checklist input[type=checkbox]{width:16px; height:16px}
+    .checklist .done{text-decoration:line-through; color:var(--muted)}
+    .status{border:1px solid var(--border); border-radius:999px; padding:2px 8px; font-size:12px}
+    .status.ok{background:rgba(34,197,94,.12); color:#34d399}
+    .status.warn{background:rgba(245,158,11,.12); color:#f59e0b}
+    .small{font-size:12px; color:var(--muted)}
+
+    /* Right rail */
+    .rail{border:1px solid var(--border); border-radius:16px; background:linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow:var(--shadow); padding:12px; position:sticky; top:86px; height:fit-content; display:flex; flex-direction:column; gap:12px}
+
+    /* Bottom mobile nav */
+    .mb-nav{position:fixed; bottom:0; left:0; right:0; display:none; border-top:1px solid var(--border); background:linear-gradient(180deg, var(--panel), var(--panel-2)); backdrop-filter: blur(8px); z-index:50}
+    .mb-nav .bar{display:grid; grid-template-columns: repeat(4, 1fr);}
+    .mb-nav button{padding:10px 6px; background:transparent; color:var(--muted); border:none; display:flex; flex-direction:column; gap:6px; align-items:center; justify-content:center}
+    .mb-nav button.active{color:var(--text)}
+
+    /* Sections -> used for mobile tab views; on desktop we show main .content + rail */
+    section.view{display:none; padding:16px 16px 90px;}
+    section.view.active{display:block}
+
+    /* Desktop vs Mobile */
+    @media (max-width: 1024px){
+      .app{grid-template-columns: 1fr; padding:12px}
+      header.topbar{position:sticky; top:8px; z-index:40}
+      aside.sidebar, .rail, main.content{display:none}
+      .mb-nav{display:block}
+      section.view{display:none}
+      section.view.active{display:block}
+    }
+
+    /* Forms */
+    .input, select{width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--panel-2); color:var(--text)}
+    label{font-size:12px; color:var(--muted)}
+
+    /* Modals */
+    .modal{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(8,12,20,.6); z-index:60}
+    .modal.active{display:flex}
+    .modal .dialog{width:min(780px, 92vw); border-radius:16px; border:1px solid var(--border); background:linear-gradient(180deg, var(--panel), var(--panel-2)); box-shadow:var(--shadow); padding:16px}
+
+    /* Print (for PDF) */
+    @media print{
+      body{background:white;color:black}
+      .no-print{display:none !important}
+      .print-block{display:block !important}
+      .print-card{border:1px solid #ddd; border-radius:10px; padding:12px; margin:10px 0}
+    }
+    /* Mobile JS fallback: show Today view if scripts are blocked */
+    @media (max-width: 1024px){
+      #m-today{display:block}
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <noscript>
+    <div style="margin:12px; padding:10px; border-radius:10px; background:#fff3cd; color:#7a5600; border:1px solid #f6de91">
+      JavaScript appears disabled. Showing basic mobile "Today" view so you can still demo the layout.
+    </div>
+  </noscript>
+  <div class="app">
+    <!-- Top bar (desktop) -->
+    <header class="topbar no-print">
+      <div class="brand">
+        <span class="brand-badge">HQ</span>
+        <span>Sales Portal — <span style="color:var(--brand)">AdSpend</span> × <span style="color:var(--brand2)">OperatorHQ</span></span>
+      </div>
+      <div class="searchbar">
+        <input id="globalSearch" placeholder="Search businesses, leads, scripts… ( / to focus )" aria-label="Global search"/>
+      </div>
+      <div class="actions">
+        <button class="btn" id="themeToggle" aria-label="Toggle theme">🌗 Theme</button>
+        <button class="btn primary" onclick="switchTab('today')">Go to Today</button>
+      </div>
+    </header>
+
+    <!-- Sidebar (desktop) -->
+    <aside class="sidebar no-print">
+      <div class="nav-group">
+        <div class="nav-title">Main</div>
+        <div class="nav">
+          <button data-tab="today" class="active" onclick="switchTab('today')">📅 Today</button>
+          <button data-tab="intel" onclick="switchTab('intel')">🧠 Intelligence</button>
+          <button data-tab="chat" onclick="switchTab('chat')">💬 Chat</button>
+          <button data-tab="profile" onclick="switchTab('profile')">👤 Profile</button>
+        </div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-title">Libraries</div>
+        <div class="nav">
+          <button onclick="openTools('scripts')">📜 Sales Scripts</button>
+          <button onclick="openTools('pricing')">💼 Pricing & Commission</button>
+        </div>
+      </div>
+    <div class="card">
+        <h3>Sales Dashboard</h3>
+        <div class="stack">
+          <div class="metric"><div><div class="label">New MQLs (7d)</div><div class="value">38</div></div><div class="bar"><span style="width:64%"></span></div></div>
+          <div class="metric"><div><div class="label">Pipeline Created</div><div class="value">$126k</div></div><div class="bar"><span style="width:52%"></span></div></div>
+          <svg class="spark" viewBox="0 0 200 40" id="spark2" aria-hidden="true"></svg>
+          <p class="muted">Pipeline trend</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Shortcuts</h3>
+        <div class="row">
+          <button class="btn" onclick="generateProposal()">🚀 Proposal</button>
+          <button class="btn" onclick="prefillEmail()">✉️ Follow‑up</button>
+          <button class="btn" onclick="openTools('commission')">💰 Commission</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main (desktop) -->
+    <main class="content grid no-print" id="desktopContent">
+      <!-- TODAY -->
+      <section id="view-today" class="col-8">
+        <div class="grid">
+          <div class="card col-12">
+            <h3>Today</h3>
+            <div class="row">
+              <div class="pill">Meetings: <strong id="mtgCount">2</strong></div>
+              <div class="pill">Open Opps: <strong id="oppCount">7</strong></div>
+              <div class="pill">Tasks Due: <strong id="taskCount">5</strong></div>
+              <div class="pill">Focus: <strong>Roofers</strong></div>
+            </div>
+          </div>
+
+          <div class="card col-6">
+            <h2>Pipeline Snapshot</h2>
+            <table class="table" aria-label="Pipeline">
+              <thead><tr><th>Stage</th><th>Leads</th><th>Value</th><th>Win%</th></tr></thead>
+              <tbody>
+                <tr><td>New</td><td>12</td><td>$28,400</td><td>12%</td></tr>
+                <tr><td>Qualified</td><td>8</td><td>$44,200</td><td>26%</td></tr>
+                <tr><td>Proposal</td><td>5</td><td>$63,000</td><td>38%</td></tr>
+                <tr><td>Verbal</td><td>2</td><td>$30,000</td><td>62%</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card col-6">
+            <h2>KPIs (This Month)</h2>
+            <div class="stack">
+              <div class="metric"><div><div class="label">Revenue</div><div class="value" id="tmRevenue">$84,500</div></div>
+                <div class="bar" aria-label="Revenue progress"><span style="width: 72%"></span></div></div>
+              <div class="metric"><div><div class="label">Meetings Booked</div><div class="value">18</div></div>
+                <div class="bar"><span style="width: 60%"></span></div></div>
+              <div class="metric"><div><div class="label">Proposals Sent</div><div class="value">9</div></div>
+                <div class="bar"><span style="width: 45%"></span></div></div>
+            </div>
+          </div>
+
+          $1
+
+          <!-- NEW: Meetings Today -->
+          <div class="card col-6">
+            <h2>Meetings Today</h2>
+            <table class="table" aria-label="Meetings Today">
+              <thead><tr><th>Time</th><th>Company</th><th>Type</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                <tr><td>9:00</td><td>Sunset Roofing</td><td>Discovery</td><td><span class="status ok">Confirmed</span></td><td><button class="btn">Join</button></td></tr>
+                <tr><td>12:30</td><td>Apex Dental</td><td>Demo</td><td><span class="status warn">Resched?</span></td><td><button class="btn">Deck</button></td></tr>
+                <tr><td>3:00</td><td>Northside HVAC</td><td>Proposal</td><td><span class="status ok">On track</span></td><td><button class="btn">Notes</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- NEW: Tasks -->
+          <div class="card col-6">
+            <h2>My Tasks & Notes</h2>
+            <div id="taskList" class="checklist"></div>
+            <div class="row" style="margin-top:8px">
+              <input id="newTask" class="input" placeholder="Add a task…">
+              <button class="btn" onclick="addTask()">Add</button>
+            </div>
+            <p id="taskStats" class="small">—</p>
+          </div>
+
+          <!-- NEW: Leaderboard -->
+          <div class="card col-6">
+            <h2>Leaderboard</h2>
+            <table class="table" aria-label="Leaderboard">
+              <thead><tr><th>Rep</th><th>Deals</th><th>Revenue</th></tr></thead>
+              <tbody>
+                <tr><td><span class="avatar">DM</span> Daniel</td><td>6</td><td>$84,500</td></tr>
+                <tr><td><span class="avatar">AL</span> Alex</td><td>5</td><td>$76,200</td></tr>
+                <tr><td><span class="avatar">JS</span> Jess</td><td>4</td><td>$63,900</td></tr>
+                <tr><td><span class="avatar">RK</span> Riko</td><td>3</td><td>$48,750</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- NEW: Activity Feed -->
+          <div class="card col-6">
+            <h2>Activity Feed</h2>
+            <div class="timeline" id="activityFeed">
+              <div class="entry"><div class="time">08:12</div><div class="dot"></div><div><strong>Proposal sent</strong> to Northside HVAC · <span class="small">via DocuSign</span></div></div>
+              <div class="entry"><div class="time">10:40</div><div class="dot"></div><div><strong>Call logged</strong> with Apex Dental · <span class="small">asked for pilot terms</span></div></div>
+              <div class="entry"><div class="time">13:05</div><div class="dot"></div><div><strong>Lead</strong> from Google Ads · <span class="small">Sunset Roofing</span></div></div>
+              <div class="entry"><div class="time">14:32</div><div class="dot"></div><div><strong>Creative v2</strong> approved · <span class="small">Proof-led angle</span></div></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- INTELLIGENCE -->
+      <section id="view-intel" class="col-8" hidden>
+        <div class="grid">
+          <div class="card col-12">
+            <h2>Business Intelligence</h2>
+            <p class="muted">Paste a domain or company to scan.</p>
+            <div class="split">
+              <div>
+                <label for="scanInput">Domain / Company</label>
+                <input id="scanInput" class="input" placeholder="e.g. sunsetroofing.com or Sunset Roofing Co" value="roofer"/>
+              </div>
+              <div class="row" style="align-items:flex-end">
+                <button class="btn primary" onclick="runScan()">Quick Scan</button>
+                <button class="btn" onclick="seedRoofer()">Load Roofer Sample</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card col-12" id="scanSummary">
+            <h3>Scan Results</h3>
+            <div class="grid">
+              <div class="col-6">
+                <div class="metric"><div><div class="label">Growth Potential</div><div class="value" id="mGrowth">82%</div></div><div class="bar"><span id="barGrowth" style="width:82%"></span></div></div>
+              </div>
+              <div class="col-6">
+                <div class="metric"><div><div class="label">Attribution Readiness</div><div class="value" id="mAttrib">63%</div></div><div class="bar"><span id="barAttrib" style="width:63%"></span></div></div>
+              </div>
+              <div class="col-6">
+                <div class="metric"><div><div class="label">Offer / Creative Gap</div><div class="value" id="mOffer">48%</div></div><div class="bar"><span id="barOffer" style="width:48%"></span></div></div>
+              </div>
+              <div class="col-6">
+                <div class="metric"><div><div class="label">Automation Fit</div><div class="value" id="mAuto">90%</div></div><div class="bar"><span id="barAuto" style="width:90%"></span></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card col-12">
+            <h2>Opportunity Cards</h2>
+            <div class="list" id="oppList">
+              <div class="item"><div class="dot"></div><div><div class="title">Offer</div><div class="muted">Add Risk Reversal & social proof pack</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">Creative</div><div class="muted">Swap hooks → Pain → Dream → Mechanism</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">Tracking</div><div class="muted">Enforce UTMs, fix 302, CAPI QA</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">CRO</div><div class="muted">Above‑the‑fold value + speed &lt; 2.5s</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">Automations</div><div class="muted">Receptionist HQ + Lead Router HQ</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">Angles</div><div class="muted">“Missed‑call Saver”, “No‑show Shield”</div></div></div>
+            </div>
+          </div>
+
+          <div class="card col-12">
+            <h2>90‑Day Plan</h2>
+            <div class="split">
+              <div class="stack">
+                <h3>First 30 days — Quick Wins</h3>
+                <ul class="muted" id="plan30">
+                  <li>Fix pixels/UTMs; enable CAPI</li>
+                  <li>Ship 3 new hooks; 6 creatives</li>
+                  <li>Spin up waitlist reactivation with Operator</li>
+                  <li>Launch 2 landing variants (speed budget)</li>
+                </ul>
+                <h3>Days 31–60 — Scalable Wins</h3>
+                <ul class="muted" id="plan60">
+                  <li>Add Receptionist HQ + SMS reminder flows</li>
+                  <li>Angle test: Proof-led before/after</li>
+                  <li>Introduce LTV email branch in Klaviyo</li>
+                  <li>Implement lead scoring + SLA alerts</li>
+                </ul>
+                <h3>Days 61–90 — Compounding</h3>
+                <ul class="muted" id="plan90">
+                  <li>Book more ops automations (Billing, Reviews)</li>
+                  <li>Scale best‑performing ad sets; creative v3</li>
+                  <li>Operator dashboard → owner KPI ritual</li>
+                  <li>Prep referral engine + guarantee 2.0</li>
+                </ul>
+              </div>
+              <div class="stack">
+                <h3>What to Sell</h3>
+                <p id="whatToSell">Recommended: <strong>Synergy (Ads + Operator)</strong>. Start Growth Retainer + Receptionist HQ + Lead Router HQ. Est. payback 45–75 days @ AOV ≥ $120, close ≥ 15%.</p>
+                <h3>Objections & Scripts</h3>
+                <ul class="muted" id="objections">
+                  <li><strong>Too expensive</strong> — phase with 30‑day pilot to prove ROI</li>
+                  <li><strong>We tried agencies</strong> — outcomes‑based comp + ops install</li>
+                  <li><button class="btn" onclick="prefillEmail()">Write follow‑up email</button> — post‑demo next steps with ROI summary</li>
+                </ul>
+                <div class="row">
+                  <button class="btn primary" onclick="generatePlan()">Generate Plan</button>
+                  <button class="btn" onclick="generateProposal()">Generate Proposal</button>
+                  <button class="btn" onclick="printPlan()">Custom Growth Plan PDF</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW: Competitors & Readiness -->
+          <div class="card col-6">
+            <h2>Competitors & Market</h2>
+            <div class="list">
+              <div class="item"><div class="dot"></div><div><div class="title">TopLocal Roof Pros</div><div class="muted">Aggressive LSAs, weak retargeting</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">SkyShield Roofing</div><div class="muted">Fast site, no UTMs, heavy discounts</div></div></div>
+              <div class="item"><div class="dot"></div><div><div class="title">PeakLine Exteriors</div><div class="muted">Great social proof, slow mobile speed</div></div></div>
+            </div>
+          </div>
+          <div class="card col-6">
+            <h2>Readiness & Risk</h2>
+            <div class="checklist" id="readinessList">
+              <label class="item"><input type="checkbox" checked disabled> Pixel/CAPI installed</label>
+              <label class="item"><input type="checkbox"> UTM discipline enforced</label>
+              <label class="item"><input type="checkbox" checked> CRM connected (HubSpot)</label>
+              <label class="item"><input type="checkbox"> Site speed under 2.5s</label>
+              <label class="item"><input type="checkbox"> Call tracking & missed-call alerts</label>
+            </div>
+          </div>
+
+          <!-- NEW: ROI Model -->
+          <div class="card col-12">
+            <h2>ROI Model</h2>
+            <div class="row">
+              <input id="roiAov" class="input" style="max-width:140px" inputmode="decimal" placeholder="AOV $" value="120">
+              <input id="roiClose" class="input" style="max-width:140px" inputmode="decimal" placeholder="Close %" value="15">
+              <input id="roiRet" class="input" style="max-width:160px" inputmode="decimal" placeholder="Retainer $" value="6000">
+              <input id="roiLeads" class="input" style="max-width:200px" inputmode="decimal" placeholder="New leads / mo" value="40">
+              <button class="btn" onclick="calcROI()">Calc ROI</button>
+            </div>
+            <p id="roiOut" class="muted">Break-even and payback window will appear here.</p>
+          </div>
+
+          <!-- NEW: ICP Persona & Angles -->
+          <div class="card col-12">
+            <h2>ICP Persona & Angles</h2>
+            <div class="split">
+              <div>
+                <h3>Owner Persona</h3>
+                <ul class="muted">
+                  <li>Local service owner; 8–25 techs</li>
+                  <li>AOV $120–$500; seasonality risk</li>
+                  <li>Missed calls & no-shows hurt growth</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Winning Angles</h3>
+                <ul class="muted">
+                  <li>“Missed‑call Saver” — receptionist AI</li>
+                  <li>“No‑show Shield” — SMS reminders</li>
+                  <li>Proof‑led before/after creatives</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card col-12"><h2>Close Leads</h2>
+            <div class="row">
+              <div class="pill">Status: <strong>Active</strong></div>
+              <div class="pill">Owner ID: <input id="ownerId" class="input" placeholder="optional" style="width:120px"></div>
+            </div>
+            <table class="table" aria-label="Leads">
+              <thead><tr><th>Company</th><th>Contact</th><th>Stage</th><th>Value</th><th>Next</th></tr></thead>
+              <tbody id="leadRows">
+                <tr><td colspan="5" class="muted">No leads found</td></tr>
+              </tbody>
+            </table>
+            <div class="row" style="justify-content:space-between">
+              <button class="btn">Prev</button>
+              <span class="muted">Page 1</span>
+              <button class="btn">Next</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CHAT -->
+      <section id="view-chat" class="col-8" hidden>
+        <div class="grid">
+          <div class="card col-12">
+            <h2>Sales Coach Chat</h2>
+            <div class="row" style="gap:8px; flex-wrap:wrap">
+              <button class="btn" onclick="coachPrompt('draft-followup')">Draft follow‑up email</button>
+              <button class="btn" onclick="coachPrompt('handle-expensive')">Handle “too expensive”</button>
+              <button class="btn" onclick="coachPrompt('synergy-pitch')">Pitch Synergy (Ads + Operator)</button>
+            </div>
+          </div>
+          <div class="card col-12" style="display:flex; flex-direction:column; gap:12px; max-height:520px; overflow:auto" id="chatWindow" aria-live="polite">
+            <!-- messages go here -->
+          </div>
+          <div class="card col-12" style="display:flex; gap:8px">
+            <input id="chatInput" class="input" placeholder="Type a message to your Sales Coach…"/>
+            <button class="btn primary" onclick="sendChat()">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section id="view-profile" class="col-8" hidden>
+        <div class="grid">
+          <div class="card col-12">
+            <h2>Profile</h2>
+            <div class="split">
+              <div class="stack">
+                <div class="metric"><div><div class="label">Rep</div><div class="value" id="repName">Daniel M.</div></div><div class="bar"><span style="width: 100%"></span></div></div>
+                <div class="metric"><div><div class="label">Quota (Monthly)</div><div class="value" id="quota">$120,000</div></div><div class="bar"><span style="width: 70%"></span></div></div>
+                <div class="metric"><div><div class="label">Commission YTD</div><div class="value" id="commYTD">$48,200</div></div><div class="bar"><span style="width: 40%"></span></div></div>
+              </div>
+              <div class="stack">
+                <h3>Targets</h3>
+                <ul class="muted">
+                  <li>4 Synergy deals / month</li>
+                  <li>2 Operator custom installs ($35k+)</li>
+                  <li>5 ads retainers @ $4k–$12k</li>
+                </ul>
+                <h3>Notes</h3>
+                <p class="muted">Operator installs: local LLM on Mac Studio (M‑series), private data, dashboards for owner rituals. AdSpend: performance-first, outcomes-based comp optional.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right rail (desktop) -->
+    <aside class="rail no-print" id="rightRail">
+      <div class="card">
+        <h3>Quick Tools</h3>
+        <div class="stack">
+          <div class="split">
+            <div>
+              <label>Business Search</label>
+              <input class="input" id="bizSearch" placeholder="Search for any business type"/>
+            </div>
+            <button class="btn" onclick="randomDiscovery()">Random Discovery</button>
+          </div>
+          <div class="split">
+            <div>
+              <label>Commission Calculator</label>
+              <div class="row">
+                <input id="dealValue" class="input" placeholder="Deal value $" inputmode="decimal" style="max-width:160px">
+                <input id="commRate" class="input" placeholder="Rate %" inputmode="decimal" style="max-width:120px">
+                <button class="btn" onclick="calcCommission()">Calc</button>
+              </div>
+              <p class="muted" id="commOut">Earnings: —</p>
+            </div>
+          </div>
+          <div>
+            <label>Advanced Analytics</label>
+            <svg class="spark" viewBox="0 0 200 40" id="spark1" aria-hidden="true"></svg>
+            <p class="muted">7‑day win rate trend</p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Sales Scripts</h3>
+        <div class="stack">
+          <details>
+            <summary><strong>Opening Scripts</strong></summary>
+            <p class="muted">"Hey {{name}}, quick one — we help {{niche}} turn missed calls into booked jobs within 30 days using ads + a receptionist AI. Worth 10 minutes?"</p>
+          </details>
+          <details>
+            <summary><strong>Objection Handlers</strong></summary>
+            <p class="muted"><strong>Too expensive:</strong> "Let’s phase a 30‑day pilot tied to outcomes. If we don’t hit milestones, we don’t earn the bonus."</p>
+          </details>
+          <details>
+            <summary><strong>Closing Scripts</strong></summary>
+            <p class="muted">"Let’s start with the Growth Retainer + Receptionist HQ. It pays for itself in 45–75 days at your AOV and close rates. Shall we get the order form out?"</p>
+          </details>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Pricing & Commission</h3>
+        <ul class="muted">
+          <li><strong>Operator HQ Pricing:</strong> Foundational $10k–$25k; Custom $35k–$100k</li>
+          <li><strong>AdSpend Pricing:</strong> Retainers $4k–$12k + performance</li>
+          <li><strong>Commission Structure:</strong> Tiered, accelerators on Synergy closes</li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- MOBILE TABS (content) -->
+    <section class="view" id="m-today">
+      <div class="card">
+        <h3>Today</h3>
+        <div class="row">
+          <div class="pill">Meetings: <strong>2</strong></div>
+          <div class="pill">Open Opps: <strong>7</strong></div>
+          <div class="pill">Tasks Due: <strong>5</strong></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Quick Actions</h2>
+        <div class="row">
+          <button class="btn" onclick="switchTab('intel')">🔍 Business Scan</button>
+          <button class="btn" onclick="openTools('commission')">💰 Commission</button>
+          <button class="btn" onclick="openTools('analytics')">📈 Analytics</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Pipeline</h2>
+        <table class="table"><tbody>
+          <tr><td>New</td><td>12</td><td>$28,400</td><td>12%</td></tr>
+          <tr><td>Qualified</td><td>8</td><td>$44,200</td><td>26%</td></tr>
+          <tr><td>Proposal</td><td>5</td><td>$63,000</td><td>38%</td></tr>
+          <tr><td>Verbal</td><td>2</td><td>$30,000</td><td>62%</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card">
+        <h2>Meetings Today</h2>
+        <table class="table"><tbody>
+          <tr><td>9:00</td><td>Sunset Roofing</td><td>Discovery</td></tr>
+          <tr><td>12:30</td><td>Apex Dental</td><td>Demo</td></tr>
+          <tr><td>3:00</td><td>Northside HVAC</td><td>Proposal</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card">
+        <h2>My Tasks</h2>
+        <div id="taskListM" class="checklist"></div>
+        <div class="row" style="margin-top:8px"><input id="mNewTask" class="input" placeholder="Add a task…"><button class="btn" onclick="addTaskM()">Add</button></div>
+        <p id="taskStatsM" class="small">—</p>
+      </div>
+    </section>
+
+    <section class="view" id="m-intel">
+      <div class="card">
+        <h2>Business Intelligence</h2>
+        <label>Domain / Company</label>
+        <input id="mScanInput" class="input" placeholder="e.g. sunsetroofing.com" value="roofer"/>
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary" onclick="runScan(true)">Quick Scan</button>
+          <button class="btn" onclick="seedRoofer()">Load Sample</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Metrics</h3>
+        <div class="stack">
+          <div class="metric"><div><div class="label">Growth Potential</div><div class="value" id="mGrowthM">82%</div></div><div class="bar"><span id="barGrowthM" style="width:82%"></span></div></div>
+          <div class="metric"><div><div class="label">Attribution Readiness</div><div class="value" id="mAttribM">63%</div></div><div class="bar"><span id="barAttribM" style="width:63%"></span></div></div>
+          <div class="metric"><div><div class="label">Offer / Creative Gap</div><div class="value" id="mOfferM">48%</div></div><div class="bar"><span id="barOfferM" style="width:48%"></span></div></div>
+          <div class="metric"><div><div class="label">Automation Fit</div><div class="value" id="mAutoM">90%</div></div><div class="bar"><span id="barAutoM" style="width:90%"></span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Opportunity Cards</h3>
+        <div class="list" id="mOppList"></div>
+      </div>
+      <div class="card">
+        <h3>Actions</h3>
+        <div class="row">
+          <button class="btn primary" onclick="generatePlan()">Generate Plan</button>
+          <button class="btn" onclick="generateProposal()">Generate Proposal</button>
+          <button class="btn" onclick="printPlan()">Growth Plan PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="m-chat">
+      <div class="card">
+        <h2>Sales Coach</h2>
+        <div id="mChatWindow" style="display:flex; flex-direction:column; gap:8px; max-height:50svh; overflow:auto"></div>
+        <div class="row"><input id="mChatInput" class="input" placeholder="Message…"><button class="btn primary" onclick="sendChat(true)">Send</button></div>
+      </div>
+    </section>
+
+    <section class="view" id="m-profile">
+      <div class="card">
+        <h2>Profile</h2>
+        <div class="metric"><div><div class="label">Rep</div><div class="value">Daniel M.</div></div><div class="bar"><span style="width:100%"></span></div></div>
+        <div class="metric"><div><div class="label">Quota (Monthly)</div><div class="value">$120,000</div></div><div class="bar"><span style="width:70%"></span></div></div>
+        <div class="metric"><div><div class="label">Commission YTD</div><div class="value">$48,200</div></div><div class="bar"><span style="width:40%"></span></div></div>
+      </div>
+    </section>
+
+    <!-- Bottom Mobile Nav -->
+    <nav class="mb-nav no-print" aria-label="Bottom navigation">
+      <div class="bar">
+        <button id="tab-today" class="active" onclick="showMobile('today')" aria-label="Today">
+          <span>📅</span><small>Today</small>
+        </button>
+        <button id="tab-intel" onclick="showMobile('intel')" aria-label="Intelligence">
+          <span>🧠</span><small>Intelligence</small>
+        </button>
+        <button id="tab-chat" onclick="showMobile('chat')" aria-label="Chat">
+          <span>💬</span><small>Chat</small>
+        </button>
+        <button id="tab-profile" onclick="showMobile('profile')" aria-label="Profile">
+          <span>👤</span><small>Profile</small>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal: Generated Output -->
+  <div class="modal" id="genModal">
+    <div class="dialog">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+        <h2 id="genTitle">Generated</h2>
+        <button class="btn" onclick="closeModal()">Close</button>
+      </div>
+      <textarea id="genText" class="input" style="height:45vh"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" onclick="copyGen()">Copy</button>
+        <button class="btn primary" onclick="printGen()">Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden print block -->
+  <div id="printable" class="print-block" style="display:none">
+    <h1>Custom Growth Plan</h1>
+    <div id="printBody"></div>
+  </div>
+
+  <script>
+    // ---------- Theme ----------
+    const themeBtn = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('sp-theme');
+    if(savedTheme){ document.body.setAttribute('data-theme', savedTheme); }
+    themeBtn?.addEventListener('click', ()=>{
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next); localStorage.setItem('sp-theme', next);
+    });
+
+    // ---------- Keyboard focus for search ----------
+    const gSearch = document.getElementById('globalSearch');
+    document.addEventListener('keydown', (e)=>{ if(e.key === '/' && document.activeElement !== gSearch){ e.preventDefault(); gSearch.focus(); }});
+
+    // ---------- Tab switching (desktop) ----------
+    function switchTab(key){
+      const map = { today:'view-today', intel:'view-intel', chat:'view-chat', profile:'view-profile' };
+      for(const id of Object.values(map)){
+        const el = document.getElementById(id); if(!el) continue; el.hidden = true;
+      }
+      const target = document.getElementById(map[key]); if(target) target.hidden = false;
+      document.querySelectorAll('.sidebar .nav button[data-tab]')?.forEach(b=>b.classList.toggle('active', b.getAttribute('data-tab')===key));
+      // sync mobile tab when in mobile
+      showMobile(key, true);
+    }
+    switchTab('today');
+
+    // ---------- Mobile tabs ----------
+    function showMobile(key, fromDesktop){
+      const ids = ['today','intel','chat','profile'];
+      ids.forEach(k=>{
+        const view = document.getElementById('m-'+k); if(view){ view.classList.toggle('active', k===key); }
+        const tab = document.getElementById('tab-'+k); if(tab){ tab.classList.toggle('active', k===key); }
+      });
+      if(!fromDesktop){
+        // also update desktop selection so state remains consistent when resizing
+        const deskKey = key; switchTab(deskKey);
+      }
+    }
+    showMobile('today', true);
+
+    // ---------- Simple sparkline ----------
+    function drawSpark(id, points){
+      const svg = document.getElementById(id); if(!svg) return;
+      const w = 200, h = 40, max = Math.max(...points), min = Math.min(...points);
+      const path = points.map((v,i)=>{
+        const x = (i/(points.length-1))*w;
+        const y = h - ((v-min)/(max-min||1))*h;
+        return `${i?'L':'M'}${x.toFixed(2)},${y.toFixed(2)}`;
+      }).join(' ');
+      svg.innerHTML = `<path d="${path}" fill="none" stroke="url(#grad)" stroke-width="2"/><defs><linearGradient id="grad" x1="0" x2="1"><stop offset="0%" stop-color="var(--brand)"/><stop offset="100%" stop-color="var(--brand2)"/></linearGradient></defs>`;
+    }
+    drawSpark('spark1', [12,18,14,22,19,24,28,26,30,29,35,33]);
+
+    // ---------- Commission Calculator ----------
+    const money = n => n.toLocaleString(undefined,{style:'currency', currency:'USD', maximumFractionDigits:0});
+    function calcCommission(){
+      const v = parseFloat(document.getElementById('dealValue').value||0);
+      const r = parseFloat(document.getElementById('commRate').value||0)/100;
+      if(v>0 && r>0){
+        const earn = v*r; document.getElementById('commOut').textContent = `Earnings: ${money(earn)}`;
+        localStorage.setItem('sp-comm', JSON.stringify({v,r}));
+      } else {
+        document.getElementById('commOut').textContent = 'Earnings: —';
+      }
+    }
+    (function restoreCommission(){
+      try{ const s = JSON.parse(localStorage.getItem('sp-comm')||'{}');
+        if(s.v){ document.getElementById('dealValue').value = s.v; }
+        if(s.r){ document.getElementById('commRate').value = s.r*100; }
+        if(s.v && s.r){ calcCommission(); }
+      }catch{}
+    })();
+
+    // ---------- Random Discovery ----------
+    function randomDiscovery(){
+      const niches = ['Roofers','Dentists','Law Firms','Restaurants','E‑commerce','Plumbers','HVAC','Chiropractors','MedSpa','Contractors'];
+      const cities = ['Chicago','Austin','Phoenix','Nashville','San Diego','Miami','Toronto','London'];
+      const pick = (arr)=>arr[Math.floor(Math.random()*arr.length)];
+      const out = `${pick(niches)} in ${pick(cities)}`;
+      const el = document.getElementById('bizSearch'); if(el){ el.value = out; el.focus(); }
+    }
+
+    // ---------- Scan (mocked) ----------
+    function runScan(isMobile){
+      const val = (isMobile?document.getElementById('mScanInput'):document.getElementById('scanInput')).value.trim();
+      const seed = val.toLowerCase();
+      // simple heuristic to tweak metrics
+      const base = {growth:82, attrib:63, offer:48, auto:90};
+      if(seed.includes('dent')){ base.growth=76; base.attrib=58; base.offer=52; base.auto=88; }
+      if(seed.includes('law')){ base.growth=64; base.attrib=61; base.offer=40; base.auto=72; }
+      if(seed.includes('ecom')||seed.includes('shop')){ base.growth=85; base.attrib=69; base.offer=55; base.auto=78; }
+
+      setMetrics(base);
+      setOpps([ 
+        ['Offer','Add Risk Reversal & social proof pack'],
+        ['Creative','Swap hooks → Pain → Dream → Mechanism'],
+        ['Tracking','Enforce UTMs, fix 302, CAPI QA'],
+        ['CRO','Above‑the‑fold value + speed < 2.5s'],
+        ['Automations','Receptionist HQ + Lead Router HQ'],
+        ['Angles','“Missed‑call Saver”, “No‑show Shield”']
+      ]);
+      localStorage.setItem('sp-lastscan', JSON.stringify({val,base}));
+    }
+
+    function seedRoofer(){
+      document.getElementById('scanInput').value = 'roofer';
+      const m = {growth:82, attrib:63, offer:48, auto:90};
+      setMetrics(m); setOpps([
+        ['Offer','Add Risk Reversal & social proof pack'],
+        ['Creative','Swap hooks → Pain → Dream → Mechanism'],
+        ['Tracking','Enforce UTMs, fix 302, CAPI QA'],
+        ['CRO','Above‑the‑fold value + speed < 2.5s'],
+        ['Automations','Receptionist HQ + Lead Router HQ'],
+        ['Angles','“Missed‑call Saver”, “No‑show Shield”']
+      ]);
+      localStorage.setItem('sp-lastscan', JSON.stringify({val:'roofer', base:m}));
+    }
+
+    function setMetrics(m){
+      const ids = [
+        ['mGrowth','mGrowthM','barGrowth','barGrowthM','growth'],
+        ['mAttrib','mAttribM','barAttrib','barAttribM','attrib'],
+        ['mOffer','mOfferM','barOffer','barOfferM','offer'],
+        ['mAuto','mAutoM','barAuto','barAutoM','auto']
+      ];
+      ids.forEach(([d,dm,b,bm,key])=>{
+        const v = m[key]||0; const pct = `${v}%`;
+        const el1=document.getElementById(d); if(el1) el1.textContent=pct;
+        const el2=document.getElementById(dm); if(el2) el2.textContent=pct;
+        const bar1=document.getElementById(b); if(bar1) bar1.style.width=pct;
+        const bar2=document.getElementById(bm); if(bar2) bar2.style.width=pct;
+      });
+    }
+
+    function setOpps(items){
+      const make = (arr)=>arr.map(([title,text])=>`<div class="item"><div class="dot"></div><div><div class="title">${title}</div><div class="muted">${text}</div></div></div>`).join('');
+      const html = make(items);
+      const opp = document.getElementById('oppList'); if(opp) opp.innerHTML = html;
+      const mopp = document.getElementById('mOppList'); if(mopp) mopp.innerHTML = html;
+    }
+
+    // Restore last scan
+    (function restoreScan(){
+      try{ const s = JSON.parse(localStorage.getItem('sp-lastscan')||'{}'); if(s.base){ setMetrics(s.base); setOpps([
+        ['Offer','Add Risk Reversal & social proof pack'],
+        ['Creative','Swap hooks → Pain → Dream → Mechanism'],
+        ['Tracking','Enforce UTMs, fix 302, CAPI QA'],
+        ['CRO','Above‑the‑fold value + speed < 2.5s'],
+        ['Automations','Receptionist HQ + Lead Router HQ'],
+        ['Angles','“Missed‑call Saver”, “No‑show Shield”']
+      ]); }
+      }catch{}
+    })();
+
+    // ---------- Generate Plan / Proposal ----------
+    function generatePlan(){
+      const plan = `90-Day Plan\n\nFirst 30 days — Quick Wins\n• Fix pixels/UTMs; enable CAPI\n• Ship 3 new hooks; 6 creatives\n• Spin up waitlist reactivation with Operator\n• Launch 2 landing variants (speed budget)\n\nDays 31–60 — Scalable Wins\n• Add Receptionist HQ + SMS reminder flows\n• Angle test: Proof-led before/after\n• Introduce LTV email branch in Klaviyo\n• Implement lead scoring + SLA alerts\n\nDays 61–90 — Compounding\n• Book more ops automations (Billing, Reviews)\n• Scale best-performing ad sets; creative v3\n• Operator dashboard → owner KPI ritual\n• Prep referral engine + guarantee 2.0`;
+      openGen('Custom Growth Plan', plan);
+      document.getElementById('printBody').innerHTML = plan.split('\n').map(p=>`<div class="print-card">${p.replaceAll('•','&bull;')}</div>`).join('');
+    }
+
+    function generateProposal(){
+      const last = JSON.parse(localStorage.getItem('sp-lastscan')||'{}');
+      const name = (last.val||'Client').replace(/https?:\/\//,'');
+      const proposal = `Proposal — ${name}\n\nRecommended Package: Synergy (Ads + Operator)\n• Growth Retainer + Receptionist HQ + Lead Router HQ\n• Payback target: 45–75 days @ AOV ≥ $120, close ≥ 15%\n\nWhy now\n• Growth Potential ${document.getElementById('mGrowth')?.textContent||'—'}\n• Automation Fit ${document.getElementById('mAuto')?.textContent||'—'}\n\nNext steps\n1) Technical readiness: pixels, UTMs, CAPI\n2) Creative: 3 hooks / 6 ads v1\n3) Landing speed budget + 2 variants\n4) Install Receptionist HQ + Lead Router HQ\n\nCommercials\n• Retainer: $4k–$12k/mo + performance\n• Operator: $10k–$25k foundational or $35k+ custom\n\nSign here to kick off.`;
+      openGen('Proposal Draft', proposal);
+    }
+
+    function prefillEmail(){
+      const email = `Subject: Next steps & ROI outline\n\nGreat meeting today. Based on your metrics, we recommend starting with the Growth Retainer + Receptionist HQ. It typically pays back within 45–75 days at your AOV and close rate.\n\nImmediate wins:\n• Fix UTMs/pixels; enable CAPI\n• 3 hooks / 6 creatives\n• 2 landing variants (speed budget)\n\nIf helpful, we can start with a 30‑day pilot tied to outcomes.\n\n— AdSpend × OperatorHQ`;
+      openGen('Follow-up Email', email);
+    }
+
+    function openGen(title, text){
+      document.getElementById('genTitle').textContent = title;
+      document.getElementById('genText').value = text;
+      document.getElementById('genModal').classList.add('active');
+    }
+    function closeModal(){ document.getElementById('genModal').classList.remove('active'); }
+    function copyGen(){ const ta = document.getElementById('genText'); ta.select(); document.execCommand('copy'); }
+    function printGen(){ const win = window.open('', 'PRINT', 'height=650,width=900'); win.document.write('<pre style="font:14px/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace">'+document.getElementById('genText').value.replaceAll('<','&lt;')+'</pre>'); win.document.close(); win.focus(); win.print(); win.close(); }
+    function printPlan(){ window.print(); }
+
+    // ---------- Chat (mock) ----------
+    const chatWindow = document.getElementById('chatWindow');
+    function pushMsg(container, who, text){
+      const wrap = document.createElement('div');
+      wrap.style.display='flex'; wrap.style.gap='8px'; wrap.style.alignItems='flex-start';
+      wrap.innerHTML = `<div class="pill">${who==='you'?'🙋‍♂️ You':'🤖 Coach'}</div><div style="flex:1">${text}</div>`;
+      container.appendChild(wrap); container.scrollTop = container.scrollHeight;
+    }
+    function sendChat(isMobile){
+      const input = document.getElementById(isMobile?'mChatInput':'chatInput');
+      const win = document.getElementById(isMobile?'mChatWindow':'chatWindow');
+      const text = (input.value||'').trim(); if(!text) return; pushMsg(win,'you', text); input.value='';
+      setTimeout(()=>{ pushMsg(win,'bot', coachReply(text)); }, 300);
+    }
+    function coachPrompt(kind){
+      const map={
+        'draft-followup':'Can you draft a concise follow-up email with ROI bullets? ',
+        'handle-expensive':'Prospect says it’s too expensive — help me reframe to outcomes and a 30‑day pilot. ',
+        'synergy-pitch':'Pitch Synergy (Ads + Operator) to a roofer with missed calls and no CAPI. '
+      };
+      document.getElementById('chatInput').value = map[kind]||''; document.getElementById('chatInput').focus();
+    }
+    function coachReply(text){
+      if(/follow/.test(text.toLowerCase())) return 'Draft your email around: 1) Payback window (45–75 days), 2) First 30‑day deliverables, 3) Optional outcomes‑based pilot, 4) Clear CTA to book the kick‑off.';
+      if(/expensive|price|cost/.test(text.toLowerCase())) return 'Reframe to ROI. Offer a 30‑day pilot with milestone-based bonus. Anchor against missed-call loss + improved show-rates via Receptionist HQ.';
+      if(/synergy|ads.*operator/i.test(text)) return 'Lead with “revenue plus reliability”: Ads drive demand; Operator installs stop leakage (missed calls, no-shows). Bundle Growth Retainer + Receptionist HQ + Lead Router HQ.';
+      return 'Ask me to write scripts, emails, or rebuttals. I can also summarize the 90‑day plan for your next call.';
+    }
+
+    // ---------- Utility ----------
+    function openTools(which){
+      // scroll to right rail card or open relevant UI
+      const rail = document.getElementById('rightRail');
+      rail?.scrollIntoView({behavior:'smooth', block:'start'});
+      if(which==='commission'){ document.getElementById('dealValue').focus(); }
+      if(which==='analytics'){ document.getElementById('spark1').focus(); }
+    }
+
+    // ---------- Tasks persistence ----------
+    let tasks = [];
+    (function initTasks(){
+      try{ tasks = JSON.parse(localStorage.getItem('sp-tasks')||'[]'); }catch{ tasks = []; }
+      if(!tasks.length){
+        tasks = [
+          {text:'Follow up with Sunset Roofing', done:false},
+          {text:'Prep demo deck for Apex Dental', done:false},
+          {text:'Send proposal to Northside HVAC', done:true},
+          {text:'QA CAPI install — roofer account', done:false},
+          {text:'Book case study interview', done:false}
+        ];
+      }
+      renderTasks();
+    })();
+    function renderTasks(){
+      const mk = (t,i)=>`<label class="item"><input type="checkbox" data-idx="${i}" ${t.done?'checked':''}><span class="${t.done?'done':''}">${t.text}</span></label>`;
+      const html = tasks.map(mk).join('');
+      const c1 = document.getElementById('taskList'); if(c1) c1.innerHTML = html;
+      const c2 = document.getElementById('taskListM'); if(c2) c2.innerHTML = html;
+      [c1,c2].forEach(c=>{ if(!c) return; c.querySelectorAll('input[type=checkbox]').forEach(cb=> cb.addEventListener('change', (e)=>{ const i=+e.target.dataset.idx; tasks[i].done = e.target.checked; saveTasks(); renderTasks(); })); });
+      const done = tasks.filter(t=>t.done).length, total = tasks.length;
+      const s1 = document.getElementById('taskStats'); if(s1) s1.textContent = `${done}/${total} completed`;
+      const s2 = document.getElementById('taskStatsM'); if(s2) s2.textContent = `${done}/${total} completed`;
+    }
+    function saveTasks(){ localStorage.setItem('sp-tasks', JSON.stringify(tasks)); }
+    function addTask(){ const i=document.getElementById('newTask'); const v=(i?.value||'').trim(); if(!v) return; tasks.unshift({text:v,done:false}); saveTasks(); i.value=''; renderTasks(); }
+    function addTaskM(){ const i=document.getElementById('mNewTask'); const v=(i?.value||'').trim(); if(!v) return; tasks.unshift({text:v,done:false}); saveTasks(); i.value=''; renderTasks(); }
+
+    // ---------- ROI calc ----------
+    function calcROI(){
+      const aov = parseFloat(document.getElementById('roiAov')?.value||120);
+      const close = (parseFloat(document.getElementById('roiClose')?.value||15))/100;
+      const ret = parseFloat(document.getElementById('roiRet')?.value||6000);
+      const leads = parseFloat(document.getElementById('roiLeads')?.value||40);
+      const breakEvenLeads = Math.max(1, Math.ceil(ret / (aov * (close||0.01))));
+      const paybackDays = Math.max(7, Math.round(30 * breakEvenLeads / (leads||1)));
+      const monthlyRev = Math.round(aov * close * leads);
+      const out = `Break-even: ${breakEvenLeads} leads. Est. payback ≈ ${paybackDays} days. Month-1 modeled net: ${money(monthlyRev - ret)}.`;
+      const el = document.getElementById('roiOut'); if(el) el.textContent = out;
+      try{ localStorage.setItem('sp-roi', JSON.stringify({aov, close:close*100, ret, leads})); }catch{}
+    }
+    (function restoreROI(){ try{ const r=JSON.parse(localStorage.getItem('sp-roi')||'{}'); if(r.aov){
+      const A=id=>document.getElementById(id); A('roiAov').value=r.aov; A('roiClose').value=r.close; A('roiRet').value=r.ret; A('roiLeads').value=r.leads; calcROI(); }
+    }catch{} })();
+
+    // ---------- Extra sparkline ----------
+    drawSpark('spark2', [8,12,11,15,17,16,20,24,23,28,26,30]);
+
+  </script>
+</body>
+</html>
